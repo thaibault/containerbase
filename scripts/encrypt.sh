@@ -15,12 +15,21 @@
 # shellcheck disable=SC2155
 CURRENT_PATH="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/"
 # shellcheck source=SCRIPTDIR/get-bashlink.sh
-source get-bashlink &>/dev/null || \
-    source "${CURRENT_PATH}get-bashlink.sh" &>/dev/null || \
+# NOTE: Errors have to stay visible since all following steps rely on
+# bashlink. An installed "get-bashlink" is preferred over the one next to this
+# script.
+if command -v get-bashlink &>/dev/null; then
+    source get-bashlink
+else
+    # shellcheck source=SCRIPTDIR/get-bashlink.sh
+    source "${CURRENT_PATH}get-bashlink.sh"
+fi || {
     echo \
-        Could not source \"get-bashlink\" or \
-        "\"${CURRENT_PATH}get-bashlink.sh\"" \
+        Could not load bashlink via \"get-bashlink\" or \
+        "\"${CURRENT_PATH}get-bashlink.sh\"." \
             1>&2
+    exit 1
+}
 
 # region convert environment variables given as string into local arrays
 for name in \
@@ -59,14 +68,32 @@ do
     fi
 done
 # endregion
+# region functions
+# Replaces given target directory's content with given source directory's
+# content (and removes the then empty source directory). Only the content is
+# replaced since the target directory may be a mount point.
+replace_directory_content() {
+    local -r source_path="$1"
+    local -r target_path="$2"
+
+    mkdir --parents "$target_path" && \
+    find "$target_path" -mindepth 1 -maxdepth 1 -exec \
+        rm --force --recursive {} + && \
+    find "$source_path" -mindepth 1 -maxdepth 1 -exec \
+        mv {} "$target_path" \; && \
+    rmdir "$source_path"
+}
+# endregion
 # region encrypt security related artifacts needed at runtime
 for index in "${!ENCRYPTED_PATHS_ARRAY[@]}"; do
     if [ -d "${DECRYPTED_PATHS_ARRAY[index]}" ]; then
-        rm \
-            --force \
-            --recursive \
-            "${ENCRYPTED_PATHS_ARRAY[index]}" \
-                &>/dev/null
+        target_path="${ENCRYPTED_PATHS_ARRAY[index]%/}"
+        # NOTE: Existing artifacts are only replaced after all files have
+        # been encrypted successfully.
+        mkdir --parents "$(dirname "$target_path")"
+        temporary_target_path="$(
+            mktemp --directory "${target_path}.partial.XXXXXXXXXX"
+        )"
 
         # region determine password file
         password_file_path=''
@@ -96,8 +123,11 @@ for index in "${!ENCRYPTED_PATHS_ARRAY[@]}"; do
         "$encrypter" \
             "${password_arguments[@]}" \
             "${DECRYPTED_PATHS_ARRAY[index]}" \
-            "${ENCRYPTED_PATHS_ARRAY[index]}" || \
+            "${temporary_target_path}/" && \
+        replace_directory_content \
+            "$temporary_target_path" "$target_path" || \
                 succeeded=false
+        rm --force --recursive "$temporary_target_path"
 
         if [[ "$temporary_password_file_path" != '' ]]; then
             rm --force "$temporary_password_file_path"

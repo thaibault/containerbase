@@ -115,6 +115,53 @@ diff --recursive \
 [ -z "$(ls --almost-all "$TMPDIR")" ] || \
     fail "Temporary files (e.g. passwords) were left: $(ls "$TMPDIR")"
 # endregion
+# region keep existing artifacts if processing fails
+# NOTE: An unreadable source file lets processing fail (not as root user).
+if [ "$(id --user)" != 0 ]; then
+    failing_plain_path="${work_path}/failingPlain/"
+    cp --recursive "$plain_path" "$failing_plain_path"
+    chmod 000 "${failing_plain_path}file a.txt"
+
+    pushd "$root_path" >/dev/null
+    if \
+        DECRYPTED_PATHS="$failing_plain_path" \
+        bash ./scripts/encrypt.sh &>/dev/null
+    then
+        fail Encrypting an unreadable file did not fail.
+    fi
+    [ -s "${ENCRYPTED_PATHS}file a.txt.gpg" ] || \
+        fail Existing encrypted files were removed after failing.
+
+    chmod 000 "${ENCRYPTED_PATHS}file a.txt.gpg"
+    if \
+        DECRYPTED_PATHS="${work_path}/environmentDecrypted/" \
+        bash ./scripts/decrypt.sh &>/dev/null
+    then
+        fail Decrypting an unreadable file did not fail.
+    fi
+    popd >/dev/null
+    chmod 600 "${ENCRYPTED_PATHS}file a.txt.gpg"
+    diff --recursive \
+        "$environment_plain_path" \
+        "${work_path}/environmentDecrypted/" || \
+        fail Existing decrypted files were removed after failing.
+
+    [ -z "$(find "$work_path" -maxdepth 1 -name '*.partial.*')" ] || \
+        fail Temporary target directories were left.
+fi
+# endregion
+# region load bashlink from repository layout
+# NOTE: Without an installed "get-bashlink" the scripts have to find the
+# bashlink library installed into this repositories "node_modules" folder.
+PATH="${PATH#"${work_path}/bin:"}" \
+    "${root_path}/scripts/crypt.sh" \
+        --password-file "${work_path}/password" \
+        "$plain_path" \
+        "${work_path}/encryptedViaRepository/" || \
+    fail Running from the repository layout did not work.
+[ -s "${work_path}/encryptedViaRepository/file a.txt.gpg" ] || \
+    fail Running from the repository layout did not encrypt.
+# endregion
 echo All crypt tests passed.
 # region vim modline
 # vim: set tabstop=4 shiftwidth=4 expandtab:
