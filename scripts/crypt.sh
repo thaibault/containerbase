@@ -10,15 +10,23 @@
 # 4.0 international license.
 # See https://creativecommons.org/licenses/by/4.0/deed.de
 # endregion
-# shellcheck source=SCRIPTDIR/get-bashlink.sh
 CURRENT_PATH="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/"
 # shellcheck source=SCRIPTDIR/get-bashlink.sh
-source get-bashlink &>/dev/null || \
-    source "${CURRENT_PATH}get-bashlink.sh" &>/dev/null || \
+# NOTE: Errors have to stay visible since all following steps rely on
+# bashlink. An installed "get-bashlink" is preferred over the one next to this
+# script.
+if command -v get-bashlink &>/dev/null; then
+    source get-bashlink
+else
+    # shellcheck source=SCRIPTDIR/get-bashlink.sh
+    source "${CURRENT_PATH}get-bashlink.sh"
+fi || {
     echo \
-        Could not source \"get-bashlink\" or \
-        "\"${CURRENT_PATH}get-bashlink.sh\"" \
+        Could not load bashlink via \"get-bashlink\" or \
+        "\"${CURRENT_PATH}get-bashlink.sh\"." \
             1>&2
+    exit 1
+}
 
 # crypt -d -p PASSWORD /from /to
 # crypt --decrypt --password PASSWORD /from /to

@@ -26,16 +26,31 @@ cb_download() {
     return $?
 }
 
+# NOTE: Within this repository the scripts live in "scripts/" while bashlink
+# is installed into the "node_modules" folder above.
 if [ -f "$(dirname "${BASH_SOURCE[0]}")/node_modules/bashlink/module.sh" ]; then
     # shellcheck source=SCRIPTDIR/../node_modules/bashlink/module.sh
     source "$(dirname "${BASH_SOURCE[0]}")/node_modules/bashlink/module.sh"
+elif [ -f "$(
+    dirname "$(readlink -f "${BASH_SOURCE[0]}")"
+)/../node_modules/bashlink/module.sh" ]; then
+    # shellcheck source=SCRIPTDIR/../node_modules/bashlink/module.sh
+    source "$(
+        dirname "$(readlink -f "${BASH_SOURCE[0]}")"
+    )/../node_modules/bashlink/module.sh"
 else
     declare -g CB_BASHLINK_PATH=/usr/lib/bashlink/
     if [ -f "${CB_BASHLINK_PATH}module.sh" ]; then
         # shellcheck source=SCRIPTDIR/../node_modules/bashlink/module.sh
         source "${CB_BASHLINK_PATH}module.sh"
     else
-        mkdir --parents "$CB_BASHLINK_PATH"
+        if ! mkdir --parents "$CB_BASHLINK_PATH"; then
+            echo \
+                Needed bashlink library could not be stored into \
+                "\"${CB_BASHLINK_PATH}\"." \
+                    1>&2
+            exit 1
+        fi
         declare -gr BL_MODULE_RETRIEVE_REMOTE_MODULES=true
         declare -gr BL_MODULE_AVOID_TIDY_UP_PATH=true
         if ! (
