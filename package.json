@@ -39,7 +39,7 @@
     "update:documentation": "web-documentation"
   },
   "devDependencies": {
-    "bashlink": "2.0.4",
+    "bashlink": "2.0.5",
     "shellcheck": "^4.1.0",
     "web-documentation": "^2.0.0"
   },
