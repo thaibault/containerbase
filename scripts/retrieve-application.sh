@@ -37,7 +37,6 @@ then
     mkdir --parents "$(dirname "$APPLICATION_PATH")" &>/dev/null && \
     rm --force --recursive "$APPLICATION_PATH" &>/dev/null
 
-    # shellcheck disable=SC2016
     git \
         clone \
         --depth 1 \
@@ -48,10 +47,8 @@ then
     cd "$APPLICATION_PATH" >/dev/null && \
     git checkout "$([ "$BRANCH_NAME" = '' ] && echo main || echo "$BRANCH_NAME")" >/dev/null && \
     touch "$APPLICATION_USER_ID_INDICATOR_FILE_PATH" >/dev/null && \
-    git submodule init >/dev/null && \
-    git submodule foreach \
-        'branch="$(git config --file "$toplevel/.gitmodules" "submodule.$name.branch")";git clone --depth 1 --branch "$branch"' >/dev/null && \
-    git submodule update --remote >/dev/null && \
+    # NOTE: Retrieves each submodule's configured branch.
+    git submodule update --init --remote >/dev/null && \
     rm --recursive --force .git >/dev/null && \
     chown \
         "${MAIN_USER_NAME}:${MAIN_USER_GROUP_NAME}" \

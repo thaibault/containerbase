@@ -19,11 +19,20 @@ set -e
 
 source decrypt "$@"
 
-if [ -d "${DECRYPTED_PATHS[0]}" ]; then
-    source configure-runtime-user "${DECRYPTED_PATHS[0]}:all:follow"
-else
-    source configure-runtime-user
+# NOTE: All existing decrypted locations have to be owned by the runtime user
+# ("decrypt" provides the given locations as array).
+if ! [[ "$(declare -p DECRYPTED_PATHS_ARRAY 2>/dev/null)" =~ 'declare -a' ]]
+then
+    # shellcheck disable=SC2206
+    declare -a DECRYPTED_PATHS_ARRAY=(${DECRYPTED_PATHS:-})
 fi
+declare -a runtime_user_paths=()
+for path in "${DECRYPTED_PATHS_ARRAY[@]}"; do
+    if [ -d "$path" ]; then
+        runtime_user_paths+=("${path}:all:follow")
+    fi
+done
+source configure-runtime-user "${runtime_user_paths[@]}"
 
 source execute-command "$(eval "$COMMAND $*")"
 # region vim modline
