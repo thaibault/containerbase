@@ -76,6 +76,17 @@ while true; do
     esac
 done
 
+# NOTE: Callers replace existing artifacts with the result, so a missing
+# source has to fail instead of producing an empty (partial) result.
+if [ "$source_path" = '' ] || [ "$target_path" = '' ]; then
+    bl.logging.error Source and target path have to be given.
+    exit 1
+fi
+if [ ! -d "$source_path" ]; then
+    bl.logging.error "Given source path \"${source_path}\" is no directory."
+    exit 1
+fi
+
 GPG_ARGUMENTS=(--batch --pinentry-mode loopback)
 if [[ "$password_file_path" != '' ]]; then
     GPG_ARGUMENTS+=(--passphrase-file "$password_file_path")
@@ -116,6 +127,12 @@ while IFS= read -r -d '' file_path; do
         failed=true
     fi
 done < <(find "$source_path" -type f -print0)
+# NOTE: Not listed files (e.g. in unreadable directories) have to fail as well.
+if ! wait "$!"; then
+    bl.logging.error "Listing all files in \"${source_path}\" failed."
+
+    failed=true
+fi
 
 if "$failed"; then
     exit 1

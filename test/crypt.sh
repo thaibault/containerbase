@@ -148,7 +148,32 @@ if [ "$(id --user)" != 0 ]; then
 
     [ -z "$(find "$work_path" -maxdepth 1 -name '*.partial.*')" ] || \
         fail Temporary target directories were left.
+
+    # NOTE: Files in an unreadable directory are not even listed.
+    unlisted_plain_path="${work_path}/unlistedPlain/"
+    cp --recursive "$plain_path" "$unlisted_plain_path"
+    chmod 000 "${unlisted_plain_path}sub.gpg.d"
+
+    pushd "$root_path" >/dev/null
+    if \
+        DECRYPTED_PATHS="$unlisted_plain_path" \
+        bash ./scripts/encrypt.sh &>/dev/null
+    then
+        chmod 700 "${unlisted_plain_path}sub.gpg.d"
+        fail Encrypting an unreadable directory did not fail.
+    fi
+    popd >/dev/null
+    chmod 700 "${unlisted_plain_path}sub.gpg.d"
+    [ -s "${ENCRYPTED_PATHS}sub.gpg.d/b.txt.gpg" ] || \
+        fail Existing encrypted files were removed after an unlisted directory.
 fi
+
+for arguments in '' "${work_path}/missing/ ${work_path}/missingTarget/"; do
+    # shellcheck disable=SC2086
+    if "$crypt" --password secret $arguments &>/dev/null; then
+        fail "Crypting without (existing) source \"${arguments}\" did not fail."
+    fi
+done
 # endregion
 # region load bashlink from repository layout
 # NOTE: Without an installed "get-bashlink" the scripts have to find the
