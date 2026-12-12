@@ -2,10 +2,9 @@ name: Test image
 run-name: Test image
 
 on:
-  # NOTE: Runs on branch or tag creation.
+  # NOTE: Runs on creation of the "main" branch. "create" events support no
+  # branch filters, so each job checks the created reference itself.
   create:
-    branches:
-      - main
   # Runs when a new pre-release version was prepared.
   repository_dispatch:
     types:
@@ -19,6 +18,7 @@ env:
 
 jobs:
   encrypt:
+    if: github.event_name != 'create' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     container: ghcr.io/thaibault/containerbase:latest
 
@@ -37,6 +37,7 @@ jobs:
 
       - run: rm --force --recursive testEncryption
   buildAndRunSimple:
+    if: github.event_name != 'create' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -57,6 +58,7 @@ jobs:
           image: test-simple:latest
           run: /usr/bin/initialize
   buildAndRunEnvironment:
+    if: github.event_name != 'create' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -78,6 +80,7 @@ jobs:
           options: --mount type=bind,source=${{ github.workspace }}/testAdvanced/.encryptionPassword,target=/var/run/credentials/password
           run: /usr/bin/initialize
   buildAndRunAdvanced:
+    if: github.event_name != 'create' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
